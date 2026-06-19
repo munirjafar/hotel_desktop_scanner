@@ -1,0 +1,6 @@
+{
+  "version": "1.0.0",
+  "release_date": "2026-06-20",
+  "min_required_dll_version": "3.0.0",
+  "changelog": "Initial production release with automated backend updates and hardware isolation."
+}

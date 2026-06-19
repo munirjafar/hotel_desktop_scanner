@@ -9,7 +9,7 @@ Complete desktop application with:
 - Real-time card verification
 - Encoder status display
 """
-
+import json
 import os
 import sys
 import logging
@@ -20,6 +20,7 @@ from PyQt5.QtWidgets import *
 from PyQt5.QtCore import *
 from PyQt5.QtWebEngineWidgets import QWebEngineView
 from PyQt5.QtWebChannel import QWebChannel
+from fastapi import requests
 
 from src.BackendBridge import BackendBridge
 from src.HotelSystem import HotelSystem
@@ -179,7 +180,7 @@ class MainWindow(QMainWindow):
 
         # FIXED: Standardized target path reference variables to home.html uniformly
         script_dir = os.path.dirname(os.path.abspath(__file__))
-        html_path = os.path.join(script_dir, "home.html")
+        html_path = os.path.join(script_dir, "template/home.html")
 
         if os.path.exists(html_path):
             self.browser.setUrl(QUrl.fromLocalFile(html_path))
@@ -209,50 +210,17 @@ class MainWindow(QMainWindow):
         devtools_action.triggered.connect(self._open_devtools)
         tools_menu.addAction(devtools_action)
 
-        # Encoder tools submenu
-        # encoder_menu = tools_menu.addMenu('Encoder')
-        #
-        # refresh_encoder_action = QAction('Refresh Encoder Status', self)
-        # refresh_encoder_action.triggered.connect(self._refresh_encoder_status)
-        # encoder_menu.addAction(refresh_encoder_action)
-        #
-        # encoder_info_action = QAction('Encoder Information', self)
-        # encoder_info_action.triggered.connect(self._show_encoder_info)
-        # encoder_menu.addAction(encoder_info_action)
-
         help_menu = menubar.addMenu('&Help')
         about_action = QAction('&About', self)
         about_action.triggered.connect(self._show_about)
         help_menu.addAction(about_action)
-
-    # def _setup_navbar_encoder_status(self):
-    #     """Add encoder status widget to the navbar"""
-    #     status_container = QWidget()
-    #     layout = QHBoxLayout()
-    #     layout.setContentsMargins(0, 0, 10, 0)
-    #     layout.setSpacing(0)
-    #
-    #     # Pass shared context reference to initialization profile
-    #     self.encoder_status = EncoderStatusWidget(self.encoder)
-    #     layout.addWidget(self.encoder_status)
-    #
-    #     status_container.setLayout(layout)
-    #     self.statusBar().addPermanentWidget(status_container)
-
-
 
     def _context_menu(self, pos):
         menu = QMenu()
         devtools_action = QAction('Open Developer Tools', self)
         devtools_action.triggered.connect(self._open_devtools)
         menu.addAction(devtools_action)
-
         menu.addSeparator()
-
-        # encoder_status_action = QAction('Refresh Encoder Status', self)
-        # encoder_status_action.triggered.connect(self._refresh_encoder_status)
-        # menu.addAction(encoder_status_action)
-
         menu.exec_(self.browser.mapToGlobal(pos))
 
     def _open_devtools(self):
@@ -346,7 +314,42 @@ class MainWindow(QMainWindow):
 # RUN APPLICATION
 # ============================================================
 if __name__ == "__main__":
+    def get_resource_path(relative_path):
+        """Get absolute path to resource, works for dev and PyInstaller."""
+        try:
+            # PyInstaller creates a temp folder and stores path in _MEIPASS
+            base_path = sys._MEIPASS
+        except Exception:
+            base_path = os.path.abspath(".")
+        return os.path.join(base_path, relative_path)
+
+
+    # Usage:
+    dll_path = get_resource_path(os.path.join('sdk', 'proRFL.dll'))
+    template_path = get_resource_path(os.path.join('template', 'home.html'))
+
+    def check_for_updates():
+        try:
+            # Load local version
+            with open(get_resource_path("version.json"), "r") as f:
+                local_version = json.load(f)['version']
+
+            # Fetch remote version
+            remote = requests.get("https://raw.githubusercontent.com/user/repo/main/version.json").json()
+
+            if remote['version'] > local_version:
+                print(f"Update available: {remote['version']}")
+                # Trigger download of the new executable here
+                # ...
+        except Exception as e:
+            logger.error(f"Update check failed: {e}")
+
+
     app = QApplication(sys.argv)
+
+    # Check for updates before launching UI
+    check_for_updates()
+
     window = MainWindow()
     window.show()
     sys.exit(app.exec_())

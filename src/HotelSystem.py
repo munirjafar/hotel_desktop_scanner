@@ -8,6 +8,7 @@ import os
 import json
 import hashlib
 import logging
+from contextlib import contextmanager
 from datetime import datetime, timedelta
 
 from src.CryptoEngine import CryptoEngine
@@ -19,37 +20,33 @@ logger = logging.getLogger("HotelSystemCore")
 
 
 class HotelSystem:
-    """
-    Core hotel system business logic.
-    Handles all hotel operations including cards, rooms, and user management.
-    """
+    _instance = None
+
+    def __new__(cls):
+         if cls._instance is None:
+            cls._instance = super().__new__(cls)
+            # Initialize encoder once
+            cls._instance.encoder = ProRFLEncoder()
+            cls._instance.encoder.initialize()
+         return cls._instance
 
     def __init__(self):
-       self.db = DatabaseManager()
-       self.crypto = CryptoEngine()
-       self.current_user = None
-       self.hotel_id = self.db.get_hotel_id()
-       self.vat_rate = self.db.get_vat_rate()
-       self.encoder = ProRFLEncoder()
+         # Prevent re-initialization if already set by __new__
+         if not hasattr(self, 'db'):
+            self.db = DatabaseManager()
+            self.crypto = CryptoEngine()
+            self.current_user = None
+            self.hotel_id = self.db.get_hotel_id()
+            self.vat_rate = self.db.get_vat_rate()
 
-    # ============================================================
-    # CARD NUMBER GENERATION
-    # ============================================================
-
-    def generate_card_number(self):
-       """Generate a unique card number with E001 prefix."""
-       timestamp = datetime.now().strftime("%y%m%d%H%M%S")
-       random_part = hashlib.md5(os.urandom(8)).hexdigest()[:6].upper()
-       return f"E001{timestamp}{random_part}"
-
-    def generate_card_uid(self, card_type, room_number):
-       """Generate a unique card UID."""
-       seed = f"{self.hotel_id}-{card_type}-{room_number}-{datetime.now().isoformat()}"
-       return hashlib.sha256(seed.encode()).hexdigest()[:8].upper()
-
-    # ============================================================
-    # SYSTEM CARD
-    # ============================================================
+    @contextmanager
+    def _safe_encoder(self):
+         """Context manager to ensure DLL handle is always closed."""
+         try:
+            self.encoder.initialize()
+            yield self.encoder
+         finally:
+            self.encoder.close()
 
     def issue_system_card(self, staff_id=""):
        """
@@ -59,7 +56,7 @@ class HotelSystem:
        if not self.encoder or not self.encoder.is_dll_loaded():
           return {'success': False, 'message': "No physical USB card reader encoder detected."}
 
-       card_number = self.generate_card_number()
+       card_number = self.generate_card_number
        auth_seed = f"SYSTEM-AUTH-{self.hotel_id}-{os.urandom(4).hex()}"
        card_uid = hashlib.sha256(auth_seed.encode()).hexdigest()[:8].upper()
        card_data_hex = None
@@ -108,7 +105,7 @@ class HotelSystem:
        if not target_time_str:
           target_time_str = datetime.now().strftime("%Y-%m-%d %H:%M")
 
-       card_number = self.generate_card_number()
+       card_number = self.generate_card_number
        card_uid = self.generate_card_uid("clock", 0)
 
        try:
@@ -154,7 +151,7 @@ class HotelSystem:
        if not self.encoder or not self.encoder.is_dll_loaded():
           return {'success': False, 'message': "Encoder not available."}
 
-       card_number = self.generate_card_number()
+       card_number = self.generate_card_number
        card_uid = self.generate_card_uid("room_def", room_number)
 
        try:
@@ -201,7 +198,7 @@ class HotelSystem:
        """
        Issue a guest card.
        """
-       card_number = self.generate_card_number()
+       card_number = self.generate_card_number
        seed = f"{room_number}-{booking_type}-{datetime.now().isoformat()}"
        card_uid = hashlib.sha256(seed.encode()).hexdigest()[:8].upper()
 
@@ -322,7 +319,7 @@ class HotelSystem:
        if not self.encoder or not self.encoder.is_dll_loaded():
           return {'success': False, 'message': "Encoder not available."}
 
-       card_number = self.generate_card_number()
+       card_number = self.generate_card_number
        card_uid = self.generate_card_uid("master", 0)
 
        checkin = datetime.now()
@@ -383,11 +380,12 @@ class HotelSystem:
     def issue_floor_card(self, floor, staff_id="", slot=1):
        """
        Issue a floor card that opens all doors on a specific floor.
+       :type staff_id: object
        """
        if not self.encoder or not self.encoder.is_dll_loaded():
           return {'success': False, 'message': "Encoder not available."}
 
-       card_number = self.generate_card_number()
+       card_number = self.generate_card_number
        card_uid = self.generate_card_uid("floor", floor * 100)
 
        checkin = datetime.now()
@@ -452,7 +450,7 @@ class HotelSystem:
        if not self.encoder or not self.encoder.is_dll_loaded():
           return {'success': False, 'message': "Encoder not available."}
 
-       card_number = self.generate_card_number()
+       card_number = self.generate_card_number
        card_uid = self.generate_card_uid("emergency", 0)
 
        checkin = datetime.now()
